@@ -1,0 +1,60 @@
+name: Rust CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+    paths:
+      - 'rust/**'
+      - 'native/src/thirdparty/**'
+      - '.github/workflows/Rust.yml'
+  pull_request:
+    paths:
+      - 'rust/**'
+      - 'native/src/thirdparty/**'
+      - '.github/workflows/Rust.yml'
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+
+  test-rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - name: versions
+        run: rustc -vV
+      - name: test
+        run: cargo test --locked --workspace
+
+  compare-with-java:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - name: generated code is up to date
+        run: |
+          rust/tools/regenerate.sh
+          git add --intent-to-add rust
+          git diff --exit-code --stat -- rust
+      # The seed is different in every run. To repeat a failed run, pass its seed to run.sh.
+      - name: compare results with java
+        run: rust/tools/parity/run.sh ${{ github.run_number }} 20000
