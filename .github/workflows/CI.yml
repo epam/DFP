@@ -122,7 +122,7 @@ jobs:
           retention-days: 7
 
   build-native-macos:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     needs: [build-wrappers]
     steps:
       - uses: actions/checkout@v4
@@ -255,8 +255,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ 'ubuntu-22.04', 'windows-2022', 'macos-15-intel']
+        os: [ 'ubuntu-22.04', 'windows-2022', 'macos-15']
         java: [ '8', '11', '21']
+        include:
+          # Temurin has no Java 8 for arm64 macOS.
+          - os: 'macos-15'
+            java: '8'
+            distribution: 'zulu'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -268,7 +273,7 @@ jobs:
       - name: Setup java
         uses: actions/setup-java@v4
         with:
-          distribution: 'adopt'
+          distribution: ${{ matrix.distribution || 'adopt' }}
           java-version: ${{ matrix.java }}
       - name: Show environment
         run: |
@@ -276,6 +281,19 @@ jobs:
       - name: test
         run: |
           ./gradlew runTestJars
+      # The x86_64 macOS libraries are built on arm64, so run the tests that load them under Rosetta.
+      - name: Setup x86_64 java on macOS
+        if: ${{ matrix.os == 'macos-15' && matrix.java == '21' }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          architecture: 'x64'
+      - name: test x86_64 native libraries on macOS
+        if: ${{ matrix.os == 'macos-15' && matrix.java == '21' }}
+        run: |
+          java -XshowSettings:properties -version 2>&1 | grep 'os.arch = x86_64'
+          ./gradlew :java:dfp-math:runTestJars :java:dfpNativeTests:runTestJars
 
   test-dotnet:
     runs-on: ${{ matrix.os }}
@@ -302,7 +320,7 @@ jobs:
           cd csharp
           ./build --target=Run-Unit-Tests
       - name: test nix
-        if: ${{ matrix.os == 'ubuntu-22.04' || matrix.os == 'macos-15-intel' }}
+        if: ${{ matrix.os == 'ubuntu-22.04' }}
         run: |
           cd csharp
           ./build.sh --target=Run-Unit-Tests
