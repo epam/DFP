@@ -315,11 +315,9 @@ namespace EPAM.Deltix.DFP
 					return DotNetImpl.NaN; // 0x7c00000000000000UL | sign_x; // return NaN
 				}
 
+				pfpsf = BID_EXACT_STATUS;
 				if (rounded != 0)
-				{
-					pfpsf = BID_EXACT_STATUS;
 					__set_status_flags(ref pfpsf, BID_INEXACT_EXCEPTION);
-				}
 
 				if (sgn_expon != 0)
 					expon_x = -expon_x;
@@ -331,10 +329,8 @@ namespace EPAM.Deltix.DFP
 					if (rounded_up != 0)
 						coefficient_x--;
 					rnd_mode = 0;
-					pfpsf = BID_EXACT_STATUS;
 					return get_BID64_UF(sign_x, expon_x, coefficient_x, rounded, rnd_mode, ref pfpsf);
 				}
-				pfpsf = BID_EXACT_STATUS;
 				return get_BID64(sign_x, expon_x, coefficient_x, rnd_mode, ref pfpsf);
 			}
 		}
@@ -582,11 +578,9 @@ namespace EPAM.Deltix.DFP
 					return DotNetImpl.NaN; // 0x7c00000000000000UL | sign_x; // return NaN
 				}
 
+				pfpsf = BID_EXACT_STATUS;
 				if (rounded != 0)
-				{
-					pfpsf = BID_EXACT_STATUS;
 					__set_status_flags(ref pfpsf, BID_INEXACT_EXCEPTION);
-				}
 
 				if (sgn_expon != 0)
 					expon_x = -expon_x;
@@ -598,10 +592,8 @@ namespace EPAM.Deltix.DFP
 					if (rounded_up != 0)
 						coefficient_x--;
 					rnd_mode = 0;
-					pfpsf = BID_EXACT_STATUS;
 					return get_BID64_UF(sign_x, expon_x, coefficient_x, rounded, rnd_mode, ref pfpsf);
 				}
-				pfpsf = BID_EXACT_STATUS;
 				return get_BID64(sign_x, expon_x, coefficient_x, rnd_mode, ref pfpsf);
 			}
 		}

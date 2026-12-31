@@ -795,6 +795,48 @@ namespace EPAM.Deltix.DFP.Test
 			}
 		}
 
+		[Test]
+		public void TestTryParseStatusWithExponent()
+		{
+			const uint exact = DotNetReImpl.BID_EXACT_STATUS;
+			const uint inexact = DotNetReImpl.BID_INEXACT_EXCEPTION;
+			const uint underflow = DotNetReImpl.BID_UNDERFLOW_EXCEPTION | DotNetReImpl.BID_INEXACT_EXCEPTION;
+			const uint overflow = DotNetReImpl.BID_OVERFLOW_EXCEPTION | DotNetReImpl.BID_INEXACT_EXCEPTION;
+
+			CheckTryParseStatus("12345678901234567.8", inexact);
+			CheckTryParseStatus("12345678901234567.8e0", inexact);
+			CheckTryParseStatus("-12345678901234567.8e-3", inexact);
+			CheckTryParseStatus("1.23456789012345678e0", inexact);
+			CheckTryParseStatus("1.23456789012345678E+10", inexact);
+
+			CheckTryParseStatus("1234567890123456e0", exact);
+			CheckTryParseStatus("12345678901234560000e-3", exact);
+			CheckTryParseStatus("-1.5e-10", exact);
+			CheckTryParseStatus("0e0", exact);
+
+			CheckTryParseStatus("5e-398", exact);
+			CheckTryParseStatus("50e-399", exact);
+			CheckTryParseStatus("55e-399", underflow);
+			CheckTryParseStatus("12345678901234567.8e-400", underflow);
+			CheckTryParseStatus("1e-500", underflow);
+
+			CheckTryParseStatus("1e384", exact);
+			CheckTryParseStatus("1e385", overflow);
+			CheckTryParseStatus("12345678901234567.8e400", overflow);
+		}
+
+		private static void CheckTryParseStatus(string text, uint expectedStatus)
+		{
+			Decimal64 value;
+			Decimal64.StatusValue status;
+
+			Assert.AreEqual(expectedStatus == DotNetReImpl.BID_EXACT_STATUS, Decimal64.TryParse(text, out value, out status), text);
+			Assert.AreEqual(expectedStatus, (uint)status, text);
+
+			Assert.AreEqual(expectedStatus == DotNetReImpl.BID_EXACT_STATUS, Decimal64.TryParse(text, Decimal64.DecimalMarkAny, out value, out status), text);
+			Assert.AreEqual(expectedStatus, (uint)status, text);
+		}
+
 		private static void CheckValues(Decimal64 value, bool refCond, bool testCond)
 		{
 			if (refCond != testCond)
