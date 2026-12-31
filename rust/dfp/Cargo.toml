@@ -1,0 +1,13 @@
+[package]
+rust-version = "1.70"
+name = "deltix-dfp"
+description = "IEEE 754-2008 Decimal64 floating-point arithmetic: a pure Rust port of EPAM Deltix DFP"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../README.md"
+keywords = ["decimal", "decimal64", "ieee754", "finance", "money"]
+categories = ["mathematics"]
+
+[dependencies]

@@ -1,0 +1,15 @@
+[package]
+name = "deltix-dfp-math"
+description = "Transcendental and auxiliary functions for deltix-dfp, backed by the Intel Decimal Floating-Point Math Library"
+version.workspace = true
+edition.workspace = true
+license = "Apache-2.0 AND BSD-3-Clause"
+repository.workspace = true
+# The C sources are taken from ../../native, so the crate only builds inside this repository.
+publish = false
+
+[dependencies]
+deltix-dfp = { path = "../dfp", version = "0.1.0" }
+
+[build-dependencies]
+cc = { version = "1", features = ["parallel"] }
