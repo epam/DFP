@@ -279,7 +279,7 @@ task makeNativeDarwinAmd64(dependsOn: ':java:nativeWrappers:makeNativeWrappers')
         project.mkdir buildRoot
         exec {
             workingDir buildRoot
-            commandLine 'cmake', '-G', 'Unix Makefiles', "-DVERSION_SUFFIX=$versionSuffix", "-DCMAKE_VERBOSE_MAKEFILE=$VERBOSE", "-DCMAKE_INSTALL_PREFIX=$installPrefix", "-DJAVA_PREFIX=$javaPrefix", "-DJAVA_MATH_PREFIX=$javaMathPrefix", "-DAPPLE=TRUE", "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0", "-DCMAKE_CXX_FLAGS_IN=-stdlib=libc++", "../"
+            commandLine 'cmake', '-G', 'Unix Makefiles', "-DVERSION_SUFFIX=$versionSuffix", "-DCMAKE_VERBOSE_MAKEFILE=$VERBOSE", "-DCMAKE_INSTALL_PREFIX=$installPrefix", "-DJAVA_PREFIX=$javaPrefix", "-DJAVA_MATH_PREFIX=$javaMathPrefix", "-DAPPLE=TRUE", "-DCMAKE_OSX_ARCHITECTURES=x86_64", "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0", "-DCMAKE_CXX_FLAGS_IN=-stdlib=libc++", "../"
         }
         exec {
             workingDir buildRoot
