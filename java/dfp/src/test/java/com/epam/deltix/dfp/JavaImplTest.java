@@ -799,6 +799,81 @@ public class JavaImplTest {
         Assert.assertTrue(decimal64Status.isInexact());
     }
 
+    @Test
+    public void tryParseStatusWithExponent() {
+        final int exact = JavaImplParse.BID_EXACT_STATUS;
+        final int inexact = JavaImplParse.BID_INEXACT_EXCEPTION;
+        final int underflow = JavaImplParse.BID_UNDERFLOW_INEXACT_EXCEPTION;
+        final int overflow = JavaImplParse.BID_OVERFLOW_INEXACT_EXCEPTION;
+
+        checkTryParseStatus("12345678901234567.8", inexact);
+        checkTryParseStatus("12345678901234567.8e0", inexact);
+        checkTryParseStatus("-12345678901234567.8e-3", inexact);
+        checkTryParseStatus("1.23456789012345678e0", inexact);
+        checkTryParseStatus("1.23456789012345678E+10", inexact);
+
+        checkTryParseStatus("1234567890123456e0", exact);
+        checkTryParseStatus("12345678901234560000e-3", exact);
+        checkTryParseStatus("-1.5e-10", exact);
+        checkTryParseStatus("0e0", exact);
+
+        checkTryParseStatus("5e-398", exact);
+        checkTryParseStatus("50e-399", exact);
+        checkTryParseStatus("55e-399", underflow);
+        checkTryParseStatus("12345678901234567.8e-400", underflow);
+        checkTryParseStatus("1e-500", underflow);
+
+        checkTryParseStatus("1e384", exact);
+        checkTryParseStatus("1e385", overflow);
+        checkTryParseStatus("12345678901234567.8e400", overflow);
+    }
+
+    @Test
+    public void tryParseStatusWithExponentRandom() {
+        final int seed = new SecureRandom().nextInt();
+        final Random random = new Random(seed);
+        final Decimal64Status status = new Decimal64Status();
+
+        for (int i = 0; i < 1000_000; ++i) {
+            final StringBuilder sb = new StringBuilder();
+            if (random.nextBoolean())
+                sb.append('-');
+            sb.append((char) ('1' + random.nextInt(9))); // Zeros with small exponents are reported as underflow
+            final int firstDigitEnd = sb.length();
+            for (int n = random.nextInt(20); n > 0; --n)
+                sb.append((char) ('0' + random.nextInt(10)));
+            for (int n = random.nextInt(4); n > 0; --n)
+                sb.append('0');
+            if (random.nextBoolean())
+                sb.insert(firstDigitEnd + random.nextInt(sb.length() - firstDigitEnd + 1), '.');
+            sb.append('e').append(random.nextBoolean() ? random.nextInt(41) - 20 : random.nextInt(841) - 420);
+
+            final String text = sb.toString();
+            for (final String decimalMarks : new String[]{".", DECIMAL_MARK_ANY}) {
+                final boolean isExact = Decimal64Utils.tryParse(text, 0, text.length(), decimalMarks, status);
+                final boolean expected = Decimal64Utils.isFinite(status.getUnderlying()) &&
+                    Decimal64Utils.toBigDecimal(status.getUnderlying()).compareTo(new BigDecimal(text)) == 0;
+                if (isExact != expected || status.isInexact() == expected)
+                    throw new RuntimeException("Wrong status for " + text + " with decimalMarks=" + decimalMarks +
+                        ", seed=" + seed + ": " + status);
+            }
+        }
+    }
+
+    private static void checkTryParseStatus(final String text, final int expectedStatus) {
+        // Start from a dirty status, because it can be reused
+        final Decimal64Status status = new Decimal64Status();
+        status.status = JavaImplParse.BID_INVALID_FORMAT;
+        assertEquals(text, expectedStatus == JavaImplParse.BID_EXACT_STATUS,
+            Decimal64Utils.tryParse(text, 0, text.length(), status));
+        assertEquals(text, expectedStatus, status.getStatusCode());
+
+        status.status = JavaImplParse.BID_INVALID_FORMAT;
+        assertEquals(text, expectedStatus == JavaImplParse.BID_EXACT_STATUS,
+            Decimal64Utils.tryParse(text, 0, text.length(), DECIMAL_MARK_ANY, status));
+        assertEquals(text, expectedStatus, status.getStatusCode());
+    }
+
     static ThreadLocal<Decimal64Status> dfpTlsStatus =
         ThreadLocal.withInitial(Decimal64Status::new);
 
