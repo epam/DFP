@@ -40,5 +40,5 @@ tasks.register('uploadArtifactsToCentralPortal', com.epam.deltix.buildsrc.Sonaty
     portalUsername.set(rUser)
     portalPassword.set(rPass)
     groupId.set('com.epam.deltix')
-    snapshotRelease.set(!version.endsWith("SNAPSHOT"))
+    snapshotRelease.set(version.endsWith("SNAPSHOT"))
 }
