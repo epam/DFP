@@ -1,8 +1,10 @@
 package com.epam.deltix.dfp;
 
+import org.junit.Assert;
 import org.junit.Test;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.security.SecureRandom;
 import java.util.Random;
 
@@ -103,5 +105,98 @@ public class BigDecimalTest {
 
         if (!aStr.startsWith(bStr))
             throw new RuntimeException("BigDecimal(=" + a + ") conversion to Decimal64 precision loss.");
+    }
+
+    @Test
+    public void fromBigDecimalExactRepresentable() {
+        for (final String testValue : new String[]{
+            // Trailing zeros beyond 62 bits
+            "1.000000000000000000", "10.000000000000000000", "9999999999999999.000000000000000000",
+            "1E19", "10000000000000000000", "9999999999999999000", "99999999999999990000",
+            // Around the 62-bit boundary
+            "4611686018427387000", "4611686018427388000", "9223372036854775000", "9223372036854776000",
+            // Lower end of the exponent range
+            "1E-398", "5E-398", "50E-399", "1000000000000000E-413", "9999999999999999E-398", "99999999999999990E-399",
+            "5000000000000000000000000000000E-428",
+            // Upper end of the exponent range
+            "1E384", "1E369", "9999999999999999E369", "99999999999999990000E365",
+            // Zeros
+            "0", "0.000000000000000000", "0E-398", "0E-399", "0E-420", "0E+400", "0E-2147483647", "0E+2147483647",
+        }) {
+            checkExact(new BigDecimal(testValue), true);
+            checkExact(new BigDecimal(testValue).negate(), true);
+        }
+
+        checkExact(BigDecimal.ONE.setScale(5000), true);
+        Assert.assertEquals(Decimal64Utils.NULL, Decimal64Utils.fromBigDecimalExact(null));
+    }
+
+    @Test
+    public void fromBigDecimalExactUnrepresentable() {
+        for (final String testValue : new String[]{
+            "10.000000000000000001", "10000000000000000001", "12345678901234567", "99999999999999999000",
+            "4611686018427387904", "9223372036854775808",
+            "1E-399", "5E-399", "15E-399", "1E-414", "1E-415", "1000000000000000E-414", "9999999999999999E-399",
+            "1E385", "9999999999999999E370", "1E-2147483647", "1E+2147483647",
+        }) {
+            checkExact(new BigDecimal(testValue), false);
+            checkExact(new BigDecimal(testValue).negate(), false);
+        }
+
+        checkExact(BigDecimal.ONE.setScale(5000).add(BigDecimal.ONE.movePointLeft(5000)), false);
+    }
+
+    @Test
+    public void fromBigDecimalExactRandom() {
+        final int seed = new SecureRandom().nextInt();
+        final Random random = new Random(seed);
+
+        try {
+            for (int i = 0; i < 1000_000; ++i) {
+                // Up to 19 significant digits followed by up to 30 zeros
+                final BigInteger unscaled = new BigInteger(1 + random.nextInt(60), random)
+                    .multiply(BigInteger.TEN.pow(random.nextInt(31)));
+                final int scale;
+                switch (random.nextInt(3)) {
+                    case 0:
+                        scale = 380 + random.nextInt(60);
+                        break;
+                    case 1:
+                        scale = -390 + random.nextInt(60);
+                        break;
+                    default:
+                        scale = random.nextInt(40);
+                }
+
+                final BigDecimal value = new BigDecimal(random.nextBoolean() ? unscaled : unscaled.negate(), scale);
+                checkExact(value, isRepresentable(value));
+            }
+        } catch (final Throwable e) {
+            throw new RuntimeException("Failed with seed " + seed, e);
+        }
+    }
+
+    private static boolean isRepresentable(final BigDecimal value) {
+        if (value.signum() == 0)
+            return true;
+        // value = coefficient * 10^exponent, where the coefficient has no trailing zeros
+        final BigDecimal stripped = value.stripTrailingZeros();
+        final int exponent = -stripped.scale();
+        return stripped.precision() <= 16 && exponent >= -398 && exponent + stripped.precision() <= 385;
+    }
+
+    private static void checkExact(final BigDecimal value, final boolean representable) {
+        @Decimal final long result;
+        try {
+            result = Decimal64Utils.fromBigDecimalExact(value);
+        } catch (final IllegalArgumentException e) {
+            if (representable)
+                throw new AssertionError("Representable value " + value + " is rejected.", e);
+            return;
+        }
+        if (!representable)
+            throw new AssertionError("Unrepresentable value " + value + " is converted to " + Decimal64Utils.toString(result));
+        if (!Decimal64Utils.isFinite(result) || Decimal64Utils.toBigDecimal(result).compareTo(value) != 0)
+            throw new AssertionError("Value " + value + " is converted to " + Decimal64Utils.toString(result));
     }
 }
