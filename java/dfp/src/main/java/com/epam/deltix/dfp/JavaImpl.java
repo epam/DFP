@@ -244,10 +244,17 @@ class JavaImpl {
         BigInteger unscaledValue = value.unscaledValue();
         final int unscaledBits = unscaledValue.bitLength();
         if (unscaledBits > 62) {
-            if (roundingMode == BID_ROUNDING_EXCEPTION)
-                throw new NumberFormatException("The BigDecimal(=" + value + ") can't be converted to Decimal64 without precision loss.");
             final int baseTenShiftSize = (int) Math.ceil((unscaledBits - 62) * log10Tolog2Ratio);
-            unscaledValue = unscaledValue.divide(BigInteger.TEN.pow(baseTenShiftSize));
+            final BigInteger baseTenShift = BigInteger.TEN.pow(baseTenShiftSize);
+            if (roundingMode == BID_ROUNDING_EXCEPTION) {
+                // The quotient still has at least 18 digits, so a representable value can't have a remainder here.
+                final BigInteger[] divRem = unscaledValue.divideAndRemainder(baseTenShift);
+                if (divRem[1].signum() != 0)
+                    throw new NumberFormatException("The BigDecimal(=" + value + ") can't be converted to Decimal64 without precision loss.");
+                unscaledValue = divRem[0];
+            } else {
+                unscaledValue = unscaledValue.divide(baseTenShift);
+            }
             scale -= baseTenShiftSize;
         }
         long intCompact = unscaledValue.longValue();
@@ -2076,9 +2083,19 @@ class JavaImpl {
         if (exponent > BIASED_EXPONENT_MAX_VALUE || exponent < 0) {
             if (exponent < 0) {
                 // Underflow.
+                if (roundingMode == BID_ROUNDING_EXCEPTION) {
+                    // Representable only if all digits to be shifted out are zeros.
+                    if (coefficient != 0) {
+                        do {
+                            if (coefficient % 10 != 0)
+                                throwPackException(signMask, exponentIn, coefficientIn);
+                            coefficient /= 10;
+                        } while (++exponent < 0);
+                    }
+                    return signMask | coefficient;
+                }
+
                 if (exponent + MAX_FORMAT_DIGITS < 0) {
-                    if (roundingMode == BID_ROUNDING_EXCEPTION)
-                        throwPackException(signMask, exponentIn, coefficientIn);
                     if (roundingMode == BID_ROUNDING_DOWN && signMask < 0)
                         return 0x8000000000000001L;
                     if (roundingMode == BID_ROUNDING_UP && signMask >= 0)
